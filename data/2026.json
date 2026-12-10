@@ -29,7 +29,7 @@
     "Z": "Chaos Erupts! Wait, not Chaos. 50 Volcanoes."
   },
   "outcomes": {
-    "A": "m",   // AI-Assisted Year-End Hot 100 Song
+    "A": "n",   // AI-Assisted Year-End Hot 100 Song
     "B": "n",   // Starr Wars: Vita VonTesse Beats Mia on Drag Race
     "C": "m",   // Change in 30 Tallest Skyscrapers
     "D": "m",   // NFL Octuple Scorigami!
@@ -39,7 +39,7 @@
     "H": "y",   // Colbert's Final Wave is with Right Hand
     "I": "n",   // 6 Decks of Yellow Cards at World Cup
     "J": "y",   // Grogu Sneezes, Farts, Coughs, or Burps
-    "K": "m",   // Yaaasss Queeen captured by the winner of the World Chess Championship
+    "K": "y",   // Yaaasss Queeen captured by the winner of the World Chess Championship
     "L": "m",   // Jake From State Farm Summoned Thrice
     "M": "y",   // PREDICULOUS in Wheel of Fortune Puzzle
     "N": "n",   // 2 Immortals in Combat in Mortal Kombat 2
