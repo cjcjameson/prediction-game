@@ -6,6 +6,8 @@ use rayon::prelude::*;
 use serde::Deserialize;
 use indicatif::{ProgressBar, ProgressStyle};
 
+mod forecast;
+
 // ============================================================================
 // Data structures for JSON loading
 // ============================================================================
@@ -16,6 +18,10 @@ pub struct GameData {
     pub questions: HashMap<String, String>,
     pub outcomes: HashMap<String, String>,
     pub predictions: HashMap<String, Vec<u32>>,
+    /// Optional real percentage forecasts (0-100 per question, A..Z order) for
+    /// anyone who wrote them down. Names need not be contestants (e.g. an AI benchmark).
+    #[serde(default)]
+    pub probabilities: HashMap<String, Vec<f64>>,
 }
 
 /// Aggregated statistics - computed on-the-fly, no need to store all 67M results
@@ -37,10 +43,15 @@ pub struct Stats {
     pub yes_buckets: Vec<HashMap<String, u64>>,
     /// For true ties: for each question index, (yes_count, no_count)
     pub true_tie_question_buckets: Vec<(u64, u64)>,
+    /// Probability-weighted wins: [weight set][contestant index]. Each weight set
+    /// assigns P(yes) to the unresolved questions instead of a 50/50 coin.
+    pub weighted_wins: Vec<Vec<f64>>,
+    /// Probability-weighted true ties, per weight set.
+    pub weighted_ties: Vec<f64>,
 }
 
 impl Stats {
-    fn new(contestants: &[String], num_questions: usize, num_maybes: usize) -> Self {
+    fn new(contestants: &[String], num_questions: usize, num_maybes: usize, num_weight_sets: usize) -> Self {
         let mut winner_tally = HashMap::new();
         let mut win_paths = HashMap::new();
         let mut person_question_buckets = HashMap::new();
@@ -65,6 +76,8 @@ impl Stats {
             person_question_buckets,
             yes_buckets,
             true_tie_question_buckets,
+            weighted_wins: vec![vec![0.0; contestants.len()]; num_weight_sets],
+            weighted_ties: vec![0.0; num_weight_sets],
         }
     }
     
@@ -110,7 +123,16 @@ impl Stats {
             self.true_tie_question_buckets[i].0 += y;
             self.true_tie_question_buckets[i].1 += n;
         }
-        
+
+        for (s, wins) in other.weighted_wins.into_iter().enumerate() {
+            for (c, w) in wins.into_iter().enumerate() {
+                self.weighted_wins[s][c] += w;
+            }
+        }
+        for (s, w) in other.weighted_ties.into_iter().enumerate() {
+            self.weighted_ties[s] += w;
+        }
+
         self
     }
 }
@@ -201,6 +223,17 @@ impl GameData {
             }
         }
 
+        for (name, probs) in &self.probabilities {
+            if probs.len() != num_questions {
+                errors.push(format!(
+                    "{}: has {} probabilities, expected {}",
+                    name, probs.len(), num_questions
+                ));
+            } else if let Some(bad) = probs.iter().find(|p| !(0.0..=100.0).contains(*p)) {
+                errors.push(format!("{}: probability {} is outside 0-100", name, bad));
+            }
+        }
+
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
@@ -238,6 +271,16 @@ pub fn compute_stats(
     predictions: &[(String, Vec<u32>)],
     outcomes: &[char],
 ) -> Stats {
+    compute_stats_weighted(predictions, outcomes, &[])
+}
+
+/// Like `compute_stats`, but also accumulates probability-weighted win shares for
+/// each weight set (a per-question P(yes) in 0..=1; only unresolved entries matter).
+pub fn compute_stats_weighted(
+    predictions: &[(String, Vec<u32>)],
+    outcomes: &[char],
+    weight_sets: &[Vec<f64>],
+) -> Stats {
     let unresolved_indices: Vec<usize> = outcomes.iter()
         .enumerate()
         .filter(|(_, &o)| o == 'm')
@@ -265,7 +308,7 @@ pub fn compute_stats(
     let stats = (0..total_combinations)
         .into_par_iter()
         .fold(
-            || Stats::new(&contestants, num_questions, num_unresolved),
+            || Stats::new(&contestants, num_questions, num_unresolved, weight_sets.len()),
             |mut stats, i| {
                 // Update progress periodically
                 let count = counter.fetch_add(1, Ordering::Relaxed);
@@ -278,6 +321,13 @@ pub fn compute_stats(
                 for (bit_pos, &idx) in unresolved_indices.iter().enumerate() {
                     current_outcome[idx] = if (i >> bit_pos) & 1 == 1 { 'y' } else { 'n' };
                 }
+                let scenario_weights: Vec<f64> = weight_sets.iter()
+                    .map(|probs| {
+                        unresolved_indices.iter().enumerate().fold(1.0, |w, (bit_pos, &idx)| {
+                            if (i >> bit_pos) & 1 == 1 { w * probs[idx] } else { w * (1.0 - probs[idx]) }
+                        })
+                    })
+                    .collect();
                 
                 // Calculate points for each contestant
                 let scores: Vec<(usize, u32)> = predictions.iter()
@@ -314,6 +364,9 @@ pub fn compute_stats(
                         *stats.winner_tally.get_mut(winner_name).unwrap() += 1;
                         *stats.win_paths.get_mut(winner_name).unwrap() += 1;
                         *stats.yes_buckets[more_yesses].entry(winner_name.clone()).or_insert(0) += 1;
+                        for (s, w) in scenario_weights.iter().enumerate() {
+                            stats.weighted_wins[s][idx] += w;
+                        }
                         
                         if needs_tiebreaker {
                             stats.tie_broken_count += 1;
@@ -334,6 +387,9 @@ pub fn compute_stats(
                         // True tie - no winner
                         stats.true_tie_count += 1;
                         stats.true_ties_by_yes_count[more_yesses] += 1;
+                        for (s, w) in scenario_weights.iter().enumerate() {
+                            stats.weighted_ties[s] += w;
+                        }
                         
                         // Track which questions were yes/no in true tie scenarios
                         for (q_idx, &outcome) in current_outcome.iter().enumerate() {
@@ -350,7 +406,7 @@ pub fn compute_stats(
             }
         )
         .reduce(
-            || Stats::new(&contestants, num_questions, num_unresolved),
+            || Stats::new(&contestants, num_questions, num_unresolved, weight_sets.len()),
             |a, b| a.merge(b)
         );
     
@@ -678,6 +734,53 @@ fn print_yes_count_buckets(_data: &GameData, stats: &Stats) {
     }
 }
 
+/// Named per-question P(yes) sets used to handicap the unresolved questions:
+/// the room's rank-implied consensus, plus anyone who wrote down percentages.
+fn build_weight_sets(data: &GameData) -> Vec<(String, Vec<f64>)> {
+    let predictions = data.predictions_vec();
+    let n = data.questions.len();
+    let mut sets = vec![("room".to_string(), forecast::crowd_probs(&predictions, n))];
+    let mut names: Vec<&String> = data.probabilities.keys().collect();
+    names.sort();
+    for name in names {
+        sets.push((name.clone(), data.probabilities[name].iter().map(|p| p / 100.0).collect()));
+    }
+    sets
+}
+
+fn print_weighted_odds(data: &GameData, stats: &Stats, set_names: &[String]) {
+    let predictions = data.predictions_vec();
+    let total: f64 = (stats.winner_tally.values().sum::<u64>() + stats.true_tie_count) as f64;
+
+    println!("\n--- 🎲 Handicapped odds ---");
+    println!("The default odds treat every pending question as a 50/50 coin flip.");
+    println!("Here each pending question is weighted by a forecast instead: 'room' = the");
+    println!("crowd's rank-implied P(yes), plus anyone who wrote down real percentages.\n");
+
+    let mut rows: Vec<(String, f64, Vec<f64>)> = predictions.iter()
+        .enumerate()
+        .map(|(c, (name, _))| {
+            let uniform = *stats.winner_tally.get(name).unwrap_or(&0) as f64 / total;
+            let weighted = stats.weighted_wins.iter().map(|w| w[c]).collect();
+            (name.clone(), uniform, weighted)
+        })
+        .collect();
+    if stats.true_tie_count > 0 || stats.weighted_ties.iter().any(|&w| w > 0.0) {
+        rows.push(("⚖️ TRUE TIE".to_string(), stats.true_tie_count as f64 / total, stats.weighted_ties.clone()));
+    }
+    rows.sort_by(|a, b| b.2[0].partial_cmp(&a.2[0]).unwrap().then(b.1.partial_cmp(&a.1).unwrap()));
+
+    let header: Vec<String> = set_names.iter().map(|n| format!("{:>8}", n.chars().take(8).collect::<String>())).collect();
+    println!("   50/50 {}   Name", header.join(" "));
+    for (name, uniform, weighted) in rows {
+        if uniform == 0.0 && weighted.iter().all(|&w| w < 0.0005) {
+            continue;
+        }
+        let cols: Vec<String> = weighted.iter().map(|w| format!("{:>7.1}%", w * 100.0)).collect();
+        println!("  {:>5.1}% {}   {}", uniform * 100.0, cols.join(" "), name);
+    }
+}
+
 // ============================================================================
 // Main
 // ============================================================================
@@ -731,8 +834,12 @@ fn main() {
     let predictions = data.predictions_vec();
     let outcomes = data.outcomes_vec();
 
+    let weight_sets = build_weight_sets(&data);
+    let set_names: Vec<String> = weight_sets.iter().map(|(n, _)| n.clone()).collect();
+    let set_probs: Vec<Vec<f64>> = weight_sets.into_iter().map(|(_, p)| p).collect();
+
     let start = Instant::now();
-    let stats = compute_stats(&predictions, &outcomes);
+    let stats = compute_stats_weighted(&predictions, &outcomes, &set_probs);
     let duration = start.elapsed();
 
     let winners_determined: u64 = stats.winner_tally.values().sum::<u64>();
@@ -744,6 +851,8 @@ fn main() {
 
     if full_mode {
         print_results(&data, &stats, true, true, true, true, true);
+        forecast::print_report(&data);
+        print_weighted_odds(&data, &stats, &set_names);
     } else {
         // Always show summary
         print_results(&data, &stats, true, false, false, false, false);
@@ -755,6 +864,8 @@ fn main() {
         println!("  3) Per-contestant question analysis");
         println!("  4) Per-question analysis");
         println!("  5) Wins by yes-count");
+        println!("  6) 🎯 Forecaster report card (peer scores, Brier, surprises)");
+        println!("  7) 🎲 Handicapped odds (pending questions weighted by forecasts)");
         println!("  q) Quit");
         println!();
         
@@ -775,8 +886,10 @@ fn main() {
                 "3" => print_results(&data, &stats, false, false, false, true, false),
                 "4" => print_results(&data, &stats, false, false, false, false, true),
                 "5" => print_yes_count_buckets(&data, &stats),
+                "6" => forecast::print_report(&data),
+                "7" => print_weighted_odds(&data, &stats, &set_names),
                 "q" | "Q" | "" => break,
-                _ => println!("Unknown option. Enter 1-5 or q to quit."),
+                _ => println!("Unknown option. Enter 1-7 or q to quit."),
             }
         }
     }
@@ -843,6 +956,23 @@ mod tests {
         let test_a_wins = *stats.winner_tally.get("TEST_A").unwrap();
         let test_b_wins = *stats.winner_tally.get("TEST_B").unwrap();
         assert_eq!(test_a_wins, test_b_wins, "Symmetric predictions should have equal wins");
+    }
+
+    #[test]
+    fn coin_flip_weights_match_uniform_counts() {
+        let predictions = test_predictions();
+        let outcomes: Vec<char> = vec!['y', 'n', 'm', 'm', 'm', 'm', 'm', 'm', 'm', 'm'];
+        let stats = compute_stats_weighted(&predictions, &outcomes, &[vec![0.5; 10], vec![0.9; 10]]);
+        let total = (stats.winner_tally.values().sum::<u64>() + stats.true_tie_count) as f64;
+        for (c, (name, _)) in predictions.iter().enumerate() {
+            let uniform = stats.winner_tally[name] as f64 / total;
+            assert!((stats.weighted_wins[0][c] - uniform).abs() < 1e-9);
+        }
+        // every weight set is a probability distribution over outcomes
+        for s in 0..2 {
+            let mass: f64 = stats.weighted_wins[s].iter().sum::<f64>() + stats.weighted_ties[s];
+            assert!((mass - 1.0).abs() < 1e-9);
+        }
     }
 
     #[test]

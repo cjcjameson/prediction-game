@@ -533,5 +533,14 @@
       25,
       1
     ]
+  },
+  // Optional: real percentage forecasts (A..Z order), for anyone who wrote them down.
+  "probabilities": {
+    // CJ's own % column from the spreadsheet
+    "CJ🧲": [60, 60, 30, 30, 70, 40, 30, 80, 90, 55, 80, 55, 10, 70, 60, 95, 80, 30, 60, 60, 60, 90, 40, 88, 80, 98],
+    // Gemini's % column (benchmark, not a contestant)
+    "Gemini🤖": [72, 68, 94, 35, 82, 58, 22, 98, 88, 91, 48, 98, 14, 95, 76, 99, 84, 30, 89, 74, 42, 96, 65, 60, 92, 97],
+    // Average of the two (what CJ's ranking was sorted by)
+    "Blend🤝": [66, 64, 62, 33, 76, 49, 26, 89, 89, 73, 64, 77, 12, 83, 68, 97, 82, 30, 75, 67, 51, 93, 53, 74, 86, 98]
   }
 }
