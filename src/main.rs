@@ -18,13 +18,13 @@ pub struct GameData {
     pub questions: HashMap<String, String>,
     pub outcomes: HashMap<String, String>,
     pub predictions: HashMap<String, Vec<u32>>,
-    /// Optional real percentage forecasts (0-100 per question, A..Z order) for
+    /// Optional real percentage forecasts (0-100 per question, A..Z then Å) for
     /// anyone who wrote them down. Names need not be contestants (e.g. an AI benchmark).
     #[serde(default)]
     pub probabilities: HashMap<String, Vec<f64>>,
 }
 
-/// Aggregated statistics - computed on-the-fly, no need to store all 67M results
+/// Aggregated statistics - computed on-the-fly, no need to store all 134M results
 #[derive(Clone)]
 pub struct Stats {
     /// How many times each contestant wins definitively (no tie, or won tie-breaker)
@@ -173,12 +173,29 @@ fn strip_line_comments(input: &str) -> String {
     out
 }
 
+/// Å can be typed as one character (U+00C5), as "A" + a combining ring, or as the
+/// angstrom sign. They look identical, but "A" + ring would sort between A and B and
+/// shift everyone's rankings, so settle on U+00C5, which sorts after Z.
+fn normalize_question_id(id: &str) -> String {
+    id.trim().replace("A\u{30A}", "\u{C5}").replace('\u{212B}', "\u{C5}")
+}
+
+fn normalize_keys(map: HashMap<String, String>) -> HashMap<String, String> {
+    map.into_iter().map(|(k, v)| (normalize_question_id(&k), v)).collect()
+}
+
 impl GameData {
     pub fn load(path: &str) -> Result<Self, String> {
         let contents = fs::read_to_string(path)
             .map_err(|e| format!("Failed to read {}: {}", path, e))?;
-        let data: GameData = serde_json::from_str(&strip_line_comments(&contents))
+        Self::parse(&contents)
+    }
+
+    fn parse(contents: &str) -> Result<Self, String> {
+        let mut data: GameData = serde_json::from_str(&strip_line_comments(contents))
             .map_err(|e| format!("Failed to parse JSON: {}", e))?;
+        data.questions = normalize_keys(data.questions);
+        data.outcomes = normalize_keys(data.outcomes);
         Ok(data)
     }
 
@@ -237,6 +254,7 @@ impl GameData {
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
+    /// Question ids in ranking order: A..Z, then Å (which sorts after Z).
     pub fn question_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = self.questions.keys().cloned().collect();
         ids.sort();
@@ -801,8 +819,8 @@ fn main() {
         eprintln!("  --full    Show all output (no interactive menu)");
         eprintln!();
         eprintln!("Example:");
-        eprintln!("  {} data/2026-test.json        # Interactive mode", args[0]);
-        eprintln!("  {} data/2026.json --full      # Full output", args[0]);
+        eprintln!("  {} data/2027-test.json        # Interactive mode", args[0]);
+        eprintln!("  {} data/2027.json --full      # Full output", args[0]);
         eprintln!();
         eprintln!("Data files should be JSON with: year, questions, outcomes, predictions");
         std::process::exit(1);
@@ -830,6 +848,11 @@ fn main() {
         std::process::exit(1);
     }
     println!("Validation: OK\n");
+
+    if data.predictions.is_empty() {
+        println!("No predictions entered yet — nothing to compute.");
+        return;
+    }
 
     let predictions = data.predictions_vec();
     let outcomes = data.outcomes_vec();
@@ -907,6 +930,34 @@ mod tests {
             ("TEST_A".to_string(), vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
             ("TEST_B".to_string(), vec![10, 9, 8, 7, 6, 5, 4, 3, 2, 1]),
         ]
+    }
+
+    #[test]
+    fn a_ring_is_always_the_last_question() {
+        // precomposed, "A" + combining ring, angstrom sign
+        for ring in ["\u{C5}", "A\u{30A}", "\u{212B}"] {
+            let json = format!(
+                r#"{{"year": 2027,
+                    "questions": {{"{ring}": "ring", "Z": "z", "A": "a", "B": "b"}},
+                    "outcomes": {{"A": "n", "B": "n", "Z": "n", "Å": "y"}},
+                    "predictions": {{"P": [1, 2, 3, 4]}}}}"#
+            );
+            let data = GameData::parse(&json).unwrap();
+            data.validate().unwrap();
+            assert_eq!(data.question_ids(), ["A", "B", "Z", "\u{C5}"]);
+            assert_eq!(calculate_points(&data.predictions["P"], &data.outcomes_vec()), 4);
+        }
+    }
+
+    #[test]
+    fn data_files_for_2027_have_27_questions() {
+        for path in ["data/2027.json", "data/2027-test.json"] {
+            let data = GameData::load(path).unwrap();
+            data.validate().unwrap();
+            assert_eq!(data.question_ids().len(), 27);
+            assert_eq!(data.outcomes.len(), 27);
+            assert_eq!(data.question_ids()[26], "\u{C5}");
+        }
     }
 
     #[test]

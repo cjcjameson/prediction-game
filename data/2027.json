@@ -1,0 +1,64 @@
+{
+  "year": 2027,
+  "questions": {
+    "A": "Actors on Actors on the Moon",
+    "B": "Hollow People You Want To Be Inside Of (Burning Man Sculptures)",
+    "C": "Cat, Dog, or Bird Team Wins March Madness",
+    "D": "DareDevil: Horn Again (Multiple Car Honks)",
+    "E": "Every Sign's Horoscope Collects 20 “Heart”s",
+    "F": "Fibonacci # in Biggest Powerball Drawing",
+    "G": "Going Into A Bottomless Pitt... Character",
+    "H": "10 NYC Subway Stops in Lyrics of LMM's Warriors Musical",
+    "I": "Tic-Tac-Blow: 3 Contiguous Volcanically Eruptive Countries",
+    "J": "Spinning, Stopping, or Tumbling of the Bulls",
+    "K": "15 SNL Castmembers Hang on Good Hang",
+    "L": "Link Smashes A Pot in The Legend of Zelda",
+    "M": "10 Different Animals That Can Kill You on r/whatisit",
+    "N": "No Women Gathering at Magic the Gathering Final",
+    "O": "Old Years New Years Rockin Eve Performers",
+    "P": "Punching Stray Kids (it's a K-Pop group)",
+    "Q": "27 Slow Mo Baywatch Booby Bounces",
+    "R": "F1 Winners Max 1 F (in their names)",
+    "S": "Singapore Records One Zendaya's Worth of Rain",
+    "T": "Top 27 Movie 27% on Tomatometer",
+    "U": "Scoring 27 Times in Heated Rivalry (Pucks AND Fucks)",
+    "V": "Very Important People Wet Themselves",
+    "W": "WrestleMania Winners Beat Losers Again... on Cameo",
+    "X": "Air Bud Air Ball",
+    "Y": "27 Hats Onstage at the CMAs",
+    "Z": "Zonk Zonk Zonk Zonk Zonk Zonk Zonk",
+    "Å": "Cumming on the Traitors Faces Every Knight"
+  },
+  "outcomes": {
+    "A": "m",   // Actors on Actors on the Moon
+    "B": "m",   // Hollow People You Want To Be Inside Of (Burning Man Sculptures)
+    "C": "m",   // Cat, Dog, or Bird Team Wins March Madness
+    "D": "m",   // DareDevil: Horn Again (Multiple Car Honks)
+    "E": "m",   // Every Sign's Horoscope Collects 20 “Heart”s
+    "F": "m",   // Fibonacci # in Biggest Powerball Drawing
+    "G": "m",   // Going Into A Bottomless Pitt... Character
+    "H": "m",   // 10 NYC Subway Stops in Lyrics of LMM's Warriors Musical
+    "I": "m",   // Tic-Tac-Blow: 3 Contiguous Volcanically Eruptive Countries
+    "J": "m",   // Spinning, Stopping, or Tumbling of the Bulls
+    "K": "m",   // 15 SNL Castmembers Hang on Good Hang
+    "L": "m",   // Link Smashes A Pot in The Legend of Zelda
+    "M": "m",   // 10 Different Animals That Can Kill You on r/whatisit
+    "N": "m",   // No Women Gathering at Magic the Gathering Final
+    "O": "m",   // Old Years New Years Rockin Eve Performers
+    "P": "m",   // Punching Stray Kids (it's a K-Pop group)
+    "Q": "m",   // 27 Slow Mo Baywatch Booby Bounces
+    "R": "m",   // F1 Winners Max 1 F (in their names)
+    "S": "m",   // Singapore Records One Zendaya's Worth of Rain
+    "T": "m",   // Top 27 Movie 27% on Tomatometer
+    "U": "m",   // Scoring 27 Times in Heated Rivalry (Pucks AND Fucks)
+    "V": "m",   // Very Important People Wet Themselves
+    "W": "m",   // WrestleMania Winners Beat Losers Again... on Cameo
+    "X": "m",   // Air Bud Air Ball
+    "Y": "m",   // 27 Hats Onstage at the CMAs
+    "Z": "m",   // Zonk Zonk Zonk Zonk Zonk Zonk Zonk
+    "Å": "m"    // Cumming on the Traitors Faces Every Knight
+  },
+  // Rankings 1-27, in question order: A..Z, then Å last
+  "predictions": {
+  }
+}

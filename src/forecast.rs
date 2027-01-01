@@ -2,7 +2,7 @@
 //! predictions matched reality.
 //!
 //! Most players only submit a ranking, so we have to make a leap: rank `r` out
-//! of `n` is read as an implied probability `r / (n + 1)` (rank 26 ≈ 96%,
+//! of `n` is read as an implied probability `r / (n + 1)` (for n = 27: rank 27 ≈ 96%,
 //! rank 1 ≈ 4%). Applied to everyone, a proper scoring rule on those implied
 //! probabilities collapses into "sum of g(rank) over the YES questions" for some
 //! increasing g — the game score is just the g(r) = r version. So plain Brier

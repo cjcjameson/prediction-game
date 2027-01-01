@@ -1,6 +1,6 @@
 # Prediction Game
 
-Calculates win probabilities for a prediction game where contestants rank 26 questions by likelihood (1-26). Points are awarded based on rankings for questions that come true.
+Calculates win probabilities for a prediction game where contestants rank 27 questions by likelihood (1-27). Points are awarded based on rankings for questions that come true.
 
 ## Quick Start
 
@@ -9,34 +9,38 @@ Calculates win probabilities for a prediction game where contestants rank 26 que
 cargo build --release
 
 # Run with test data (fast - 14 unresolved questions)
-./target/release/prediction_game data/2026-test.json
+./target/release/prediction_game data/2027-test.json
 
-# Run with full 2026 data (slow - 26 unresolved = 67M combinations)
-./target/release/prediction_game data/2026.json
+# Run with full 2027 data (slow - 27 unresolved = 134M combinations)
+./target/release/prediction_game data/2027.json
+
+# Look back at a finished year
+./target/release/prediction_game archive/2026.json
 ```
 
 ## Project Structure
 
 ```
 ├── data/
-│   ├── 2026.json       # Full 2026 predictions (17 contestants, 26 questions)
-│   └── 2026-test.json  # Test scenario (5 contestants, 14 unresolved)
+│   ├── 2027.json       # 2027 predictions (27 questions)
+│   └── 2027-test.json  # Made-up test scenario (5 contestants, 14 unresolved)
 ├── src/
 │   ├── main.rs         # Loading, validation, scenario computation, output
 │   └── forecast.rs     # Forecaster report card (peer/Brier/log scores, surprises)
-├── archive/            # Historical Python scripts by year
-└── prediction-possibilities-2026.py  # Original Python implementation
+├── tools/
+│   └── wiscrowd.py     # Adds a wisdom-of-the-crowds contestant
+└── archive/            # Past years: Python scripts through 2025, JSON data for 2026
 ```
 
 ## Data Format (JSON)
 
 ```json
 {
-  "year": 2026,
+  "year": 2027,
   "questions": { "A": "Description...", ... },
   "outcomes": { "A": "m", "B": "y", "C": "n", ... },
   "predictions": {
-    "PlayerName": [22, 7, 8, ...],  // rankings for A, B, C, ... (1-26)
+    "PlayerName": [22, 7, 8, ...],  // rankings for A, B, C, ..., Z, Å (1-27)
     ...
   }
 }
@@ -44,7 +48,9 @@ cargo build --release
 
 Outcomes: `"y"` = yes (happened), `"n"` = no, `"m"` = maybe (unresolved)
 
-Optional `"probabilities"`: real percentage forecasts (0-100, A..Z order) for anyone
+The 27th question is `Å`. It comes after `Z`, so it is the last number in every list.
+
+Optional `"probabilities"`: real percentage forecasts (0-100, A..Z then Å) for anyone
 who wrote them down. Names don't need to be contestants (e.g. an AI benchmark).
 
 ```json
@@ -53,7 +59,7 @@ who wrote them down. Names don't need to be contestants (e.g. an AI benchmark).
 
 ## Forecaster Report Card (menu option 6)
 
-Most players only rank, so rank `r` is read as an implied probability `r/27`.
+Most players only rank, so rank `r` is read as an implied probability `r/28`.
 Applied uniformly, Brier on those is mostly a relabeling of the game score, so the
 report focuses on things the game score ignores:
 

@@ -8,9 +8,9 @@ whose rankings are derived from the collective wisdom of all contestants.
 Algorithm:
   For each question, compute the mean ranking across all contestants.
   Then rank these means: lowest mean gets rank 1 (crowd bets NO),
-  highest mean gets rank 26 (crowd bets YES).
+  highest mean gets rank N (crowd bets YES).
 
-This ensures valid rankings (1-26, no duplicates) while capturing
+This ensures valid rankings (1-N for N questions, no duplicates) while capturing
 the collective sentiment about which predictions are most/least likely.
 """
 
@@ -24,7 +24,7 @@ def compute_wiscrowd_rankings(predictions: dict) -> list[int]:
     """
     Compute WISCROWD rankings from all contestants' predictions.
     
-    Returns a list of rankings (1-26) for each question.
+    Returns a list of rankings (1-N) for each question.
     """
     # Get all contestants' rankings as lists
     all_rankings = list(predictions.values())
@@ -39,7 +39,7 @@ def compute_wiscrowd_rankings(predictions: dict) -> list[int]:
     # Sort by mean (higher mean = crowd thinks it WILL happen = deserves more points)
     mean_rankings.sort(key=lambda x: x[1])
     
-    # Assign ranks: lowest mean gets rank 1, highest mean gets rank 26
+    # Assign ranks: lowest mean gets rank 1, highest mean gets rank N
     # This mirrors the crowd's confidence
     wiscrowd = [0] * num_questions
     for rank, (q_idx, _mean) in enumerate(mean_rankings, start=1):
@@ -92,7 +92,7 @@ def main():
     data["predictions"]["WISCROWD🧠"] = wiscrowd
     
     # Output
-    output_json = json.dumps(data, indent=2)
+    output_json = json.dumps(data, indent=2, ensure_ascii=False)
     
     if output_path:
         with open(output_path, 'w') as f:
